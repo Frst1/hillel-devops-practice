@@ -1,0 +1,10 @@
+.DS_Store
+*.swp
+.idea/
+.vscode/
+# секрети й стан — ніколи в git
+*.tfvars
+!*.tfvars.example
+*.tfstate*
+.terraform/
+.env

@@ -1,0 +1,48 @@
+# Автоперевірка ДЗ на кожен push у гілку hw-NN.
+# Перевірки беруться не з вашого репозиторію, а з основного (upstream) за тегом lessons/NN-start —
+# так усі перевіряються однаково. Тут ідуть лише перевірки репозиторію (R);
+# перевірки середовища (E) — локально: make check.
+name: Автоперевірка ДЗ
+
+on:
+  push:
+    branches: ["hw-*"]
+  workflow_dispatch:
+    inputs:
+      hw:
+        description: "Номер ДЗ, дві цифри (05)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Номер ДЗ
+        id: hw
+        env:
+          INPUT_HW: ${{ inputs.hw }}
+        run: |
+          HW="${INPUT_HW:-$(sed -n 's/^hw-\([0-9][0-9]\).*/\1/p' <<<"$GITHUB_REF_NAME")}"
+          [[ $HW =~ ^[0-9]{2}$ ]] || { echo "::error::Гілка має називатися hw-NN (наприклад hw-05)"; exit 1; }
+          echo "nn=$HW" >> "$GITHUB_OUTPUT"
+
+      - name: Перевірки з upstream (lessons/${{ steps.hw.outputs.nn }}-start)
+        env:
+          NN: ${{ steps.hw.outputs.nn }}
+          UPSTREAM: https://github.com/nitrotol/hillel-devops-practice.git
+        run: |
+          git fetch --no-tags --depth=1 "$UPSTREAM" "refs/tags/lessons/${NN}-start:refs/upstream-start" \
+            || { echo "::error::У основному репозиторії ще немає тегу lessons/${NN}-start"; exit 1; }
+          git archive refs/upstream-start checks | tar -x -C "$RUNNER_TEMP"
+
+      - name: make check
+        env:
+          NN: ${{ steps.hw.outputs.nn }}
+          CHECK_MODE: ci
+        run: bash "$RUNNER_TEMP/checks/hw-${NN}.sh"
